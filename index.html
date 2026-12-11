@@ -578,7 +578,229 @@ const heartFX = { list: [], burstAt: -100 };
 let frameNow = performance.now() / 1000;
 let lastNow = performance.now();
 
+// ---------------------------------------------------------------- rose bouquet
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+const ROSE_PALS = [
+  ['#3f0b5c', '#8b2fc9', '#e2c4ff', '#fff6ff'],
+  ['#4a044e', '#b21fbd', '#f5b8ff', '#fff6ff'],
+  ['#33104a', '#9d4edd', '#ddc4ff', '#faf5ff']
+];
+
+function makeRose(seed) {
+  const S = 256, R = 100;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  g.translate(S / 2, S / 2 + 4);
+  const rr = mulberry32(seed);
+  const pal = ROSE_PALS[seed % ROSE_PALS.length];
+  g.shadowColor = 'rgba(216,120,255,0.35)';
+  g.shadowBlur = 6;
+
+  const grd = g.createRadialGradient(0, 0, R * 0.05, 0, 0, R);
+  grd.addColorStop(0, pal[3]);
+  grd.addColorStop(0.42, pal[2]);
+  grd.addColorStop(0.80, pal[1]);
+  grd.addColorStop(1, pal[0]);
+
+  function petalAt(ang, base, tip, halfW, jitter) {
+    g.save();
+    g.rotate(ang + jitter);
+    g.beginPath();
+    g.moveTo(0, -base);
+    g.bezierCurveTo(-halfW, -base - (tip - base) * 0.35, -halfW * 0.9, -tip * 0.94, 0, -tip);
+    g.bezierCurveTo(halfW * 0.9, -tip * 0.94, halfW, -base - (tip - base) * 0.35, 0, -base);
+    g.fillStyle = grd;
+    g.globalAlpha = 0.98;
+    g.fill();
+    g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(255,240,255,0.28)';
+    g.lineWidth = 1.1;
+    g.stroke();
+    g.restore();
+  }
+
+  for (let k = 0; k < 6; k++) {
+    petalAt(k / 6 * TAU, R * 0.18, R * (0.98 + rr() * 0.02), R * (0.55 + rr() * 0.08), (rr() - 0.5) * 0.22);
+  }
+  for (let k = 0; k < 5; k++) {
+    petalAt(k / 5 * TAU + 0.55, R * 0.12, R * 0.70, R * (0.40 + rr() * 0.06), (rr() - 0.5) * 0.30);
+  }
+  for (let k = 0; k < 3; k++) {
+    petalAt(k / 3 * TAU + 1.2, R * 0.06, R * 0.40, R * 0.30, (rr() - 0.5) * 0.40);
+  }
+
+  g.shadowBlur = 4;
+  const cc = g.createRadialGradient(0, 0, 0, 0, 0, R * 0.20);
+  cc.addColorStop(0, 'rgba(255,255,255,0.95)');
+  cc.addColorStop(0.45, 'rgba(244,222,255,0.65)');
+  cc.addColorStop(1, 'rgba(220,184,255,0)');
+  g.fillStyle = cc;
+  g.beginPath();
+  g.arc(0, 0, R * 0.20, 0, TAU);
+  g.fill();
+  for (let k = 0; k < 3; k++) {
+    g.beginPath();
+    g.arc(0, 0, R * (0.07 + k * 0.065), -1.5 + k * 1.2, 2.2 + k * 1.1);
+    g.strokeStyle = 'rgba(255,252,255,' + (0.95 - k * 0.15) + ')';
+    g.lineWidth = 4.2 - k * 1.0;
+    g.stroke();
+  }
+  g.beginPath();
+  g.arc(0, 0, R * 0.035, 0, TAU);
+  g.fillStyle = 'rgba(255,255,255,0.98)';
+  g.fill();
+  const hg = g.createRadialGradient(-R * 0.18, -R * 0.30, 0, -R * 0.18, -R * 0.30, R * 0.42);
+  hg.addColorStop(0, 'rgba(255,255,255,0.5)');
+  hg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hg;
+  g.beginPath();
+  g.arc(-R * 0.18, -R * 0.30, R * 0.42, 0, TAU);
+  g.fill();
+  return c;
+}
+
+const bouquet = {
+  sprites: [],
+  roses: [
+    { x: 0.00, y: -0.05, s: 1.10, rot: 0.08, sp: 0 },
+    { x: -0.58, y: 0.02, s: 0.82, rot: -0.35, sp: 1 },
+    { x: 0.58, y: 0.00, s: 0.84, rot: 0.30, sp: 2 },
+    { x: -0.34, y: -0.52, s: 0.76, rot: 0.50, sp: 3 },
+    { x: 0.34, y: -0.50, s: 0.78, rot: -0.45, sp: 4 },
+    { x: 0.00, y: -0.78, s: 0.68, rot: 0.15, sp: 5 },
+    { x: 0.86, y: 0.22, s: 0.60, rot: 0.70, sp: 6 }
+  ]
+};
+
+function buildBouquet() {
+  if (!bouquet.sprites.length) {
+    for (let i = 0; i < 8; i++) bouquet.sprites.push(makeRose(i * 97 + 13));
+  }
+}
+
+function drawBouquetLeaf(x, y, rot, len) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  const g = ctx.createLinearGradient(0, 0, 0, -len);
+  g.addColorStop(0, 'rgba(20,56,47,0.92)');
+  g.addColorStop(1, 'rgba(78,138,116,0.72)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(len * 0.44, -len * 0.46, 0, -len);
+  ctx.quadraticCurveTo(-len * 0.44, -len * 0.46, 0, 0);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(196,240,224,0.30)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBouquet(age) {
+  if (!bouquet.sprites.length) return;
+  const bh = portrait ? H * 0.21 : Math.min(H * 0.32, treeH * 0.48);
+  const R = bh * 0.42;
+  const bcx = cx;
+  const bcy = Math.min(portrait ? H * 0.44 : H * 0.795, H - bh * 0.58);
+  const a = Math.min(clamp(age / 0.6, 0, 1), clamp((5.4 - age) / 1.0, 0, 1));
+  if (a <= 0.002) return;
+  const scale = (bh / 210) * (0.84 + 0.16 * easeOutCubic(clamp(age / 0.8, 0, 1)));
+  const lift = -Math.min(age, 4) * 5;
+
+  ctx.save();
+  ctx.translate(bcx, bcy + lift);
+  ctx.rotate(Math.sin(age * 1.1) * 0.02);
+  ctx.scale(scale, scale);
+
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = a * 0.30;
+  ctx.drawImage(SPR.violet, -R * 2.1, -R * 1.9, R * 4.2, R * 3.9);
+
+  ctx.globalCompositeOperation = 'source-over';
+  const bindY = R * 1.32;
+  ctx.lineCap = 'round';
+  for (const r of bouquet.roses) {
+    const sx = r.x * R, sy = r.y * R;
+    ctx.globalAlpha = a * 0.85;
+    ctx.strokeStyle = 'rgba(58,20,96,0.9)';
+    ctx.lineWidth = 4.4;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(sx * 0.7, (sy + bindY) * 0.5, 0, bindY);
+    ctx.stroke();
+    ctx.globalAlpha = a * 0.5;
+    ctx.strokeStyle = 'rgba(198,162,255,0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = a;
+  drawBouquetLeaf(-R * 0.58, R * 0.42, -0.95, R * 0.58);
+  drawBouquetLeaf(R * 0.55, R * 0.58, 0.85, R * 0.52);
+  drawBouquetLeaf(-R * 0.24, R * 0.92, -0.42, R * 0.44);
+  drawBouquetLeaf(R * 0.30, R * 1.05, 0.52, R * 0.42);
+
+  // ribbon binding
+  ctx.globalAlpha = a * 0.95;
+  const rg = ctx.createLinearGradient(-R * 0.4, 0, R * 0.4, 0);
+  rg.addColorStop(0, 'rgba(109,40,217,0.9)');
+  rg.addColorStop(0.5, 'rgba(196,132,252,0.95)');
+  rg.addColorStop(1, 'rgba(109,40,217,0.9)');
+  ctx.fillStyle = rg;
+  ctx.beginPath();
+  const bx0 = -R * 0.40, by0 = bindY - R * 0.13, bw = R * 0.80, bh2 = R * 0.24, br = R * 0.10;
+  ctx.moveTo(bx0 + br, by0);
+  ctx.arcTo(bx0 + bw, by0, bx0 + bw, by0 + bh2, br);
+  ctx.arcTo(bx0 + bw, by0 + bh2, bx0, by0 + bh2, br);
+  ctx.arcTo(bx0, by0 + bh2, bx0, by0, br);
+  ctx.arcTo(bx0, by0, bx0 + bw, by0, br);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(248,236,255,0.9)';
+  ctx.beginPath(); ctx.ellipse(-R * 0.30, bindY, R * 0.16, R * 0.10, -0.5, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(R * 0.30, bindY, R * 0.16, R * 0.10, 0.5, 0, TAU); ctx.fill();
+  ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.beginPath(); ctx.arc(0, bindY, R * 0.06, 0, TAU); ctx.fill();
+
+  const order = bouquet.roses.slice().sort((p, q) => p.y - q.y);
+  for (const r of order) {
+    const s = R * 1.5 * r.s;
+    ctx.save();
+    ctx.translate(r.x * R, r.y * R);
+    ctx.rotate(r.rot + Math.sin(age * 1.6 + r.sp) * 0.04);
+    ctx.globalAlpha = a;
+    ctx.drawImage(bouquet.sprites[r.sp % bouquet.sprites.length], -s / 2, -s / 2, s, s);
+    ctx.restore();
+  }
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 16; i++) {
+    const ang = hash(i * 3.1 + 1) * TAU;
+    const rad = R * (0.5 + hash(i * 5.7) * 1.5);
+    const px = Math.cos(ang) * rad;
+    const py = Math.sin(ang) * rad * 0.8 - R * 0.25;
+    const tw = Math.pow(0.5 + 0.5 * Math.sin(age * 3 + i * 1.7), 4);
+    if (tw < 0.1) continue;
+    ctx.globalAlpha = a * tw * 0.55;
+    ctx.drawImage(SPR.white, px - 2.4, py - 2.4, 4.8, 4.8);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
 function triggerHearts() {
+  buildBouquet();
   const scaleS = treeH / 520;
   const R = 38 * scaleS;
   const hx = cx, hy = apexY - R * 0.5;
@@ -615,7 +837,7 @@ function updateHeartFX(dt) {
 function drawHeartFX() {
   const age = frameNow - heartFX.burstAt;
   const list = heartFX.list;
-  if (!list.length && (age < 0 || age > 4.5)) return;
+  if (!list.length && (age < 0 || age > 5.6)) return;
 
   const scaleS = treeH / 520;
   const R = 38 * scaleS;
@@ -666,6 +888,8 @@ function drawHeartFX() {
     ctx.stroke();
     ctx.restore();
   }
+
+  if (age >= 0 && age < 5.4) drawBouquet(age);
 
   if (age >= 0 && age < 4.6) {
     const a = Math.min(clamp(age / 0.6, 0, 1), clamp((4.6 - age) / 0.9, 0, 1));
@@ -1721,7 +1945,7 @@ function render(t) {
   }
 
   let hintText = '';
-  if (t > 4 && t < TL.fadeOut - 0.2 && !heartFX.list.length) hintText = '单击送祝福 · 双击重播';
+  if (t > 4 && t < TL.fadeOut - 0.2 && frameNow - heartFX.burstAt > 5.6) hintText = '单击送祝福 · 双击重播';
   if (hint.dataset.txt !== hintText) {
     hint.textContent = hintText;
     hint.dataset.txt = hintText;
