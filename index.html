@@ -175,8 +175,8 @@ function layoutEggVideo() {
   const vw = eggVideo.videoWidth || 720;
   const vh = eggVideo.videoHeight || 1280;
   const ar = vw / vh;
-  let h = H, w = h * ar;
-  if (w > W) { w = W; h = w / ar; }
+  let h = H * 0.82, w = h * ar;
+  if (w > W * 0.88) { w = W * 0.88; h = w / ar; }
   eggVideo.style.width = w + 'px';
   eggVideo.style.height = h + 'px';
   eggVideo.style.left = ((W - w) / 2) + 'px';
