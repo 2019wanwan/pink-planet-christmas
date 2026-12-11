@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Noto+Serif+SC:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  html,body{margin:0;height:100%;background:#0a0308;overflow:hidden}
+  html,body{margin:0;height:100%;background:#0a0308;overflow:hidden;overscroll-behavior:none}
   canvas{display:block;width:100vw;height:100vh;touch-action:manipulation;
     -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   #eggBackdrop{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;
@@ -20,12 +20,14 @@
     background:transparent;opacity:0;pointer-events:none;will-change:opacity;
     transition:opacity .8s ease;z-index:3}
   #eggVideo.show{opacity:1}
+  #safeProbe{position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none;
+    padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
   #fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:4}
-  #hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);
+  #hint{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
     font:11px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
     color:rgba(255,214,236,.42);letter-spacing:.22em;user-select:none;
     pointer-events:none;opacity:0;transition:opacity 1.2s ease;z-index:5}
-  #music{position:fixed;right:18px;bottom:16px;width:38px;height:38px;border-radius:50%;
+  #music{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));width:38px;height:38px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;
     background:rgba(34,8,24,.42);border:1px solid rgba(255,180,215,.30);
     color:rgba(255,216,238,.78);font:16px/1 -apple-system,sans-serif;
@@ -38,6 +40,7 @@
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div id="safeProbe"></div>
 <div id="eggBackdrop"></div>
 <video id="eggVideo" src="egg.mp4" playsinline webkit-playsinline muted preload="auto"></video>
 <canvas id="fx"></canvas>
@@ -66,6 +69,16 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 let W = 0, H = 0, DPR = 1, cx = 0, baseY = 0, treeH = 0, baseR = 0, apexY = 0;
+const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+let SAFE_T = 0, SAFE_B = 0;
+
+function readSafeArea() {
+  const el = document.getElementById('safeProbe');
+  if (!el) return;
+  const cs = getComputedStyle(el);
+  SAFE_T = parseFloat(cs.paddingTop) || 0;
+  SAFE_B = parseFloat(cs.paddingBottom) || 0;
+}
 let ui = 1, portrait = false, minWH = 720;
 let scene = null, msg = null;
 
@@ -175,7 +188,8 @@ function layoutEggVideo() {
   const vw = eggVideo.videoWidth || 720;
   const vh = eggVideo.videoHeight || 1280;
   const ar = vw / vh;
-  let h = H * 0.82, w = h * ar;
+  const scale = portrait ? (W < 380 ? 0.78 : 0.82) : (H < 520 ? 0.86 : 0.82);
+  let h = H * scale, w = h * ar;
   if (w > W * 0.88) { w = W * 0.88; h = w / ar; }
   eggVideo.style.width = w + 'px';
   eggVideo.style.height = h + 'px';
@@ -213,9 +227,14 @@ function buildEggMask() {
 }
 
 function layout() {
-  W = window.innerWidth;
-  H = window.innerHeight;
-  DPR = Math.min(window.devicePixelRatio || 1, 1.75);
+  readSafeArea();
+  const nw = window.innerWidth;
+  const nh = window.innerHeight;
+  const nd = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.5 : 1.75);
+  if (scene && nw === W && nh === H && nd === DPR) return;
+  W = nw;
+  H = nh;
+  DPR = nd;
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   canvas.style.width = W + 'px';
@@ -228,12 +247,13 @@ function layout() {
   fxCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
   portrait = W < H * 0.95;
   minWH = Math.min(W, H);
-  ui = portrait ? clamp(W / 520, 0.72, 0.95) : clamp(minWH / 720, 0.78, 1.15);
+  ui = portrait ? clamp(W / 520, 0.68, 0.95) : clamp(minWH / 720, 0.78, 1.15);
 
+  const shortPortrait = portrait && H < 640;
   if (portrait) {
-    treeH = Math.min(H * 0.47, W * 1.10);
+    treeH = shortPortrait ? Math.min(H * 0.43, W * 1.05) : Math.min(H * 0.47, W * 1.10);
     cx = W * 0.5;
-    baseY = H * 0.735;
+    baseY = shortPortrait ? H * 0.715 : H * 0.735;
   } else {
     treeH = Math.min(H * 0.80, W * 0.60);
     cx = W * 0.46;
@@ -246,13 +266,20 @@ function layout() {
   const msgX = portrait ? W * 0.08 : Math.max(W * 0.665, cx + baseR + 26);
   const msgW = W - msgX - (portrait ? W * 0.05 : 26);
   const ms = clamp(msgW / (370 * ui), portrait ? 0.9 : 0.64, 1.12);
+  const msgLh = (portrait ? 31 : 35) * ui * ms;
+  let msgY = portrait ? Math.max(H * 0.80, baseY + 42) : H * 0.355;
+  if (portrait) {
+    const block = shortPortrait ? msgLh * 2.6 : msgLh * 3.55;
+    msgY = Math.min(msgY, H - 54 - SAFE_B - block);
+  }
   msg = {
     x: msgX,
-    y: portrait ? Math.max(H * 0.80, baseY + 42) : H * 0.355,
+    y: msgY,
     scriptFs: (portrait ? 36 : 50) * ui * Math.min(ms, 1.05),
     zhFs: (portrait ? 17.5 : 20) * ui * ms,
-    lh: (portrait ? 31 : 35) * ui * ms,
+    lh: msgLh,
     enFs: 16.5 * ui * ms,
+    showEn: !shortPortrait,
     glow: 20 * ui
   };
 
@@ -1613,7 +1640,7 @@ function fmtTime(t) {
 }
 
 function drawCode(t) {
-  const x0 = 26 * ui, y0 = 26 * ui;
+  const x0 = 26 * ui, y0 = 26 * ui + SAFE_T;
   const w = (portrait ? 252 : 300) * ui;
   const fs = 12.2 * ui;
 
@@ -1725,7 +1752,7 @@ function drawMessage(t) {
   }
 
   const enT = 19.55;
-  if (t > enT) {
+  if (msg.showEn && t > enT) {
     const ea = clamp((t - enT) / 0.9, 0, 1);
     ctx.globalAlpha = 0.72 * ea;
     ctx.font = 'italic ' + msg.enFs + 'px Georgia, "Times New Roman", serif';
@@ -1759,7 +1786,7 @@ function render(t) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   drawCode(t);
-  drawMessage(t);
+  if (!videoOn) drawMessage(t);
 
   // vignette
   ctx.globalAlpha = 1;
@@ -1853,12 +1880,18 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+let resizeTimer = null;
+function scheduleLayout() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { resizeTimer = null; layout(); }, 160);
+}
+
 initSprites();
 buildEggMask();
 layout();
-window.addEventListener('resize', () => {
-  layout();
-});
+window.addEventListener('resize', scheduleLayout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 260));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleLayout);
 let tapTimer = null;
 
 function replayAll() {
