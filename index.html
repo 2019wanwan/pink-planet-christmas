@@ -10,7 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Noto+Serif+SC:wght@400;500&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;background:#0a0308;overflow:hidden}
-  canvas{display:block;width:100vw;height:100vh}
+  canvas{display:block;width:100vw;height:100vh;touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   #hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);
     font:11px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
     color:rgba(255,214,236,.42);letter-spacing:.22em;user-select:none;
@@ -479,7 +480,7 @@ function commentAt(t) {
 
 // ---------------------------------------------------------------- audio
 const bgm = document.getElementById('bgm');
-let musicOn = false, fadeRAF = null;
+let musicOn = false, fadeRAF = null, autoplayDone = false, gestureBound = false;
 
 function fadeVolume(target, ms) {
   if (fadeRAF) cancelAnimationFrame(fadeRAF);
@@ -493,24 +494,71 @@ function fadeVolume(target, ms) {
   fadeRAF = requestAnimationFrame(step);
 }
 
-function toggleMusic() {
-  musicOn = !musicOn;
-  musicBtn.classList.toggle('on', musicOn);
-  musicBtn.textContent = musicOn ? '♫' : '♪';
-  if (musicOn) {
-    bgm.volume = 0.0001;
-    const p = bgm.play();
-    if (p && p.catch) p.catch(() => {});
-    fadeVolume(0.85, 1200);
+function markMusicUi(on) {
+  musicOn = on;
+  musicBtn.classList.toggle('on', on);
+  musicBtn.textContent = on ? '♫' : '♪';
+}
+
+function startMusic(fadeMs) {
+  if (musicOn) return;
+  markMusicUi(true);
+  bgm.volume = 0.0001;
+  const p = bgm.play();
+  if (p && p.catch) p.catch(() => {});
+  fadeVolume(0.85, fadeMs == null ? 1400 : fadeMs);
+}
+
+function stopMusic() {
+  markMusicUi(false);
+  fadeVolume(0.0001, 500);
+  setTimeout(() => { if (!musicOn) bgm.pause(); }, 540);
+}
+
+function bindGestureAutoplay() {
+  if (gestureBound) return;
+  gestureBound = true;
+  const kick = ev => {
+    if (ev && ev.target && ev.target.closest && ev.target.closest('#music')) return;
+    window.removeEventListener('pointerdown', kick, true);
+    window.removeEventListener('touchstart', kick, true);
+    window.removeEventListener('keydown', kick, true);
+    gestureBound = false;
+    if (!musicOn) startMusic(1600);
+  };
+  window.addEventListener('pointerdown', kick, true);
+  window.addEventListener('touchstart', kick, true);
+  window.addEventListener('keydown', kick, true);
+}
+
+function tryAutoplay() {
+  if (autoplayDone || musicOn) return;
+  autoplayDone = true;
+  bgm.volume = 0.0001;
+  const p = bgm.play();
+  if (p && p.then) {
+    p.then(() => {
+      markMusicUi(true);
+      fadeVolume(0.85, 2000);
+    }).catch(() => {
+      bindGestureAutoplay();
+    });
   } else {
-    fadeVolume(0.0001, 500);
-    setTimeout(() => { if (!musicOn) bgm.pause(); }, 540);
+    bindGestureAutoplay();
   }
 }
 
+// WeChat / mobile webviews occasionally allow audio without a gesture
+if (window.WeixinJSBridge) {
+  tryAutoplay();
+} else {
+  document.addEventListener('WeixinJSBridgeReady', tryAutoplay, false);
+}
+window.addEventListener('load', () => setTimeout(tryAutoplay, 200));
+
 musicBtn.addEventListener('click', ev => {
   ev.stopPropagation();
-  toggleMusic();
+  if (musicOn) stopMusic(); else startMusic(1000);
 });
 
 // ---------------------------------------------------------------- heart easter egg
@@ -528,8 +576,8 @@ function triggerHearts() {
     const spd = rnd(50, 320) * ui;
     heartFX.list.push({
       x: hx + rnd(-12, 12), y: hy + rnd(-10, 10),
-      vx: Math.cos(ang) * spd * 0.9,
-      vy: Math.sin(ang) * spd * 0.6 - rnd(20, 90),
+      vx: Math.cos(ang) * spd * 0.95,
+      vy: Math.sin(ang) * spd * 0.55 + rnd(30, 130),
       s: rnd(5, 16) * scaleS,
       rot: rnd(-0.9, 0.9), vr: rnd(-1.3, 1.3),
       life: 0, max: rnd(3.2, 5.4),
@@ -542,7 +590,7 @@ function updateHeartFX(dt) {
   if (!heartFX.list.length) return;
   for (const h of heartFX.list) {
     h.life += dt;
-    h.vy -= 14 * dt;
+    h.vy -= 10 * dt;
     h.vx *= (1 - 0.55 * dt);
     h.vy *= (1 - 0.25 * dt);
     h.x += h.vx * dt;
@@ -1614,8 +1662,7 @@ function render(t) {
   }
 
   let hintText = '';
-  if (t > 19 && t < TL.fadeOut - 0.2 && !heartFX.list.length) hintText = '轻点树顶的心形 · 点击空白处重播';
-  else if (t > 23.2 && t < TL.loop - 0.4) hintText = 'CLICK TO REPLAY';
+  if (t > 4 && t < TL.fadeOut - 0.2 && !heartFX.list.length) hintText = '单击送祝福 · 双击重播';
   if (hint.dataset.txt !== hintText) {
     hint.textContent = hintText;
     hint.dataset.txt = hintText;
@@ -1659,19 +1706,28 @@ layout();
 window.addEventListener('resize', () => {
   layout();
 });
-canvas.addEventListener('pointerdown', ev => {
-  const nowT = (performance.now() - startTime) / 1000;
-  if (nowT > 18.2 && nowT < TL.fadeOut + 0.6) {
-    const scaleS = treeH / 520;
-    const R = 38 * scaleS;
-    const hx = cx, hy = apexY - R * 0.5;
-    const dx = ev.clientX - hx, dy = ev.clientY - hy;
-    if (Math.hypot(dx, dy) < Math.max(64 * ui, R * 2.1)) {
-      triggerHearts();
-      return;
-    }
-  }
+let tapTimer = null;
+
+function replayAll() {
   startTime = performance.now();
+  if (musicOn) {
+    try { bgm.currentTime = 0; } catch (e) {}
+    const p = bgm.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+}
+
+canvas.addEventListener('click', () => {
+  if (tapTimer) {
+    clearTimeout(tapTimer);
+    tapTimer = null;
+    replayAll();
+    return;
+  }
+  tapTimer = setTimeout(() => {
+    tapTimer = null;
+    triggerHearts();
+  }, 300);
 });
 requestAnimationFrame(frame);
 })();
