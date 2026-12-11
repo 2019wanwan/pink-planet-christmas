@@ -149,6 +149,7 @@ function initSprites() {
   SPR.neb2 = makeGlow('84,18,74', 256, 0.55);
   SPR.violet = makeGlow('146,86,255', 256, 0.55);
   SPR.violetSoft = makeGlow('188,148,255', 128, 0.7);
+  SPR.ice = makeGlow('118,196,255', 256, 0.55);
   SPR.grain = makeGrain();
   SPR.grainPat = ctx.createPattern(SPR.grain, 'repeat');
 }
@@ -589,9 +590,9 @@ function mulberry32(a) {
 }
 
 const ROSE_PALS = [
-  ['#3f0b5c', '#8b2fc9', '#e2c4ff', '#fff6ff'],
-  ['#4a044e', '#b21fbd', '#f5b8ff', '#fff6ff'],
-  ['#33104a', '#9d4edd', '#ddc4ff', '#faf5ff']
+  ['#0b2a5b', '#1d5fbf', '#7cc4ff', '#f0faff'],
+  ['#082a4a', '#0e7490', '#67e8f9', '#f0fdff'],
+  ['#151a5e', '#3730a3', '#a5b4fc', '#f5f8ff']
 ];
 
 function makeRose(seed) {
@@ -602,7 +603,7 @@ function makeRose(seed) {
   g.translate(S / 2, S / 2 + 4);
   const rr = mulberry32(seed);
   const pal = ROSE_PALS[seed % ROSE_PALS.length];
-  g.shadowColor = 'rgba(216,120,255,0.35)';
+  g.shadowColor = 'rgba(110,190,255,0.42)';
   g.shadowBlur = 6;
 
   const grd = g.createRadialGradient(0, 0, R * 0.05, 0, 0, R);
@@ -622,7 +623,7 @@ function makeRose(seed) {
     g.globalAlpha = 0.98;
     g.fill();
     g.globalAlpha = 1;
-    g.strokeStyle = 'rgba(255,240,255,0.28)';
+    g.strokeStyle = 'rgba(232,250,255,0.38)';
     g.lineWidth = 1.1;
     g.stroke();
     g.restore();
@@ -641,7 +642,7 @@ function makeRose(seed) {
   g.shadowBlur = 4;
   const cc = g.createRadialGradient(0, 0, 0, 0, 0, R * 0.20);
   cc.addColorStop(0, 'rgba(255,255,255,0.95)');
-  cc.addColorStop(0.45, 'rgba(244,222,255,0.65)');
+  cc.addColorStop(0.45, 'rgba(212,240,255,0.72)');
   cc.addColorStop(1, 'rgba(220,184,255,0)');
   g.fillStyle = cc;
   g.beginPath();
@@ -692,15 +693,15 @@ function drawBouquetLeaf(x, y, rot, len) {
   ctx.translate(x, y);
   ctx.rotate(rot);
   const g = ctx.createLinearGradient(0, 0, 0, -len);
-  g.addColorStop(0, 'rgba(20,56,47,0.92)');
-  g.addColorStop(1, 'rgba(78,138,116,0.72)');
+  g.addColorStop(0, 'rgba(12,44,62,0.92)');
+  g.addColorStop(1, 'rgba(74,150,170,0.72)');
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.quadraticCurveTo(len * 0.44, -len * 0.46, 0, -len);
   ctx.quadraticCurveTo(-len * 0.44, -len * 0.46, 0, 0);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(196,240,224,0.30)';
+  ctx.strokeStyle = 'rgba(196,240,255,0.34)';
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.restore();
@@ -724,7 +725,7 @@ function drawBouquet(age) {
 
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = a * 0.30;
-  ctx.drawImage(SPR.violet, -R * 2.1, -R * 1.9, R * 4.2, R * 3.9);
+  ctx.drawImage(SPR.ice, -R * 2.1, -R * 1.9, R * 4.2, R * 3.9);
 
   ctx.globalCompositeOperation = 'source-over';
   const bindY = R * 1.32;
@@ -732,14 +733,14 @@ function drawBouquet(age) {
   for (const r of bouquet.roses) {
     const sx = r.x * R, sy = r.y * R;
     ctx.globalAlpha = a * 0.85;
-    ctx.strokeStyle = 'rgba(58,20,96,0.9)';
+    ctx.strokeStyle = 'rgba(18,52,92,0.92)';
     ctx.lineWidth = 4.4;
     ctx.beginPath();
     ctx.moveTo(sx, sy);
     ctx.quadraticCurveTo(sx * 0.7, (sy + bindY) * 0.5, 0, bindY);
     ctx.stroke();
     ctx.globalAlpha = a * 0.5;
-    ctx.strokeStyle = 'rgba(198,162,255,0.5)';
+    ctx.strokeStyle = 'rgba(168,228,255,0.55)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
   }
@@ -753,9 +754,9 @@ function drawBouquet(age) {
   // ribbon binding
   ctx.globalAlpha = a * 0.95;
   const rg = ctx.createLinearGradient(-R * 0.4, 0, R * 0.4, 0);
-  rg.addColorStop(0, 'rgba(109,40,217,0.9)');
-  rg.addColorStop(0.5, 'rgba(196,132,252,0.95)');
-  rg.addColorStop(1, 'rgba(109,40,217,0.9)');
+  rg.addColorStop(0, 'rgba(23,78,158,0.9)');
+  rg.addColorStop(0.5, 'rgba(146,226,255,0.95)');
+  rg.addColorStop(1, 'rgba(23,78,158,0.9)');
   ctx.fillStyle = rg;
   ctx.beginPath();
   const bx0 = -R * 0.40, by0 = bindY - R * 0.13, bw = R * 0.80, bh2 = R * 0.24, br = R * 0.10;
@@ -766,7 +767,7 @@ function drawBouquet(age) {
   ctx.arcTo(bx0, by0, bx0 + bw, by0, br);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = 'rgba(248,236,255,0.9)';
+  ctx.fillStyle = 'rgba(240,251,255,0.92)';
   ctx.beginPath(); ctx.ellipse(-R * 0.30, bindY, R * 0.16, R * 0.10, -0.5, 0, TAU); ctx.fill();
   ctx.beginPath(); ctx.ellipse(R * 0.30, bindY, R * 0.16, R * 0.10, 0.5, 0, TAU); ctx.fill();
   ctx.globalAlpha = a;
