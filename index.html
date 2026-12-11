@@ -12,11 +12,15 @@
   html,body{margin:0;height:100%;background:#0a0308;overflow:hidden}
   canvas{display:block;width:100vw;height:100vh;touch-action:manipulation;
     -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-  #eggVideo{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;
-    background:rgba(5,2,12,0.55);opacity:0;pointer-events:none;
-    transition:opacity .8s ease;z-index:2}
+  #eggBackdrop{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;
+    transition:opacity .8s ease;
+    background:radial-gradient(ellipse at 50% 50%, rgba(4,2,10,.60) 0%, rgba(4,2,10,.48) 55%, rgba(4,2,10,.26) 100%)}
+  #eggBackdrop.show{opacity:1}
+  #eggVideo{position:fixed;left:0;top:0;width:720px;height:1280px;object-fit:cover;
+    background:transparent;opacity:0;pointer-events:none;will-change:opacity;
+    transition:opacity .8s ease;z-index:3}
   #eggVideo.show{opacity:1}
-  #fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:3}
+  #fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:4}
   #hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);
     font:11px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
     color:rgba(255,214,236,.42);letter-spacing:.22em;user-select:none;
@@ -34,6 +38,7 @@
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div id="eggBackdrop"></div>
 <video id="eggVideo" src="egg.mp4" playsinline webkit-playsinline muted preload="auto"></video>
 <canvas id="fx"></canvas>
 <div id="hint">CLICK TO REPLAY</div>
@@ -48,6 +53,7 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const fxCanvas = document.getElementById('fx');
 const fxCtx = fxCanvas.getContext('2d');
 const eggVideo = document.getElementById('eggVideo');
+const eggBackdrop = document.getElementById('eggBackdrop');
 const hint = document.getElementById('hint');
 const musicBtn = document.getElementById('music');
 const TAU = Math.PI * 2;
@@ -164,6 +170,48 @@ function initSprites() {
 }
 
 // ---------------------------------------------------------------- layout / scene
+function layoutEggVideo() {
+  if (!eggVideo) return;
+  const vw = eggVideo.videoWidth || 720;
+  const vh = eggVideo.videoHeight || 1280;
+  const ar = vw / vh;
+  let h = H, w = h * ar;
+  if (w > W) { w = W; h = w / ar; }
+  eggVideo.style.width = w + 'px';
+  eggVideo.style.height = h + 'px';
+  eggVideo.style.left = ((W - w) / 2) + 'px';
+  eggVideo.style.top = ((H - h) / 2) + 'px';
+}
+
+function buildEggMask() {
+  const mw = 180, mh = 320;
+  const c = document.createElement('canvas');
+  c.width = mw; c.height = mh;
+  const g = c.getContext('2d');
+  const img = g.createImageData(mw, mh);
+  const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  for (let y = 0; y < mh; y++) {
+    for (let x = 0; x < mw; x++) {
+      const ey = Math.min(y + 0.5, mh - y - 0.5) / mh;
+      const ex = Math.min(x + 0.5, mw - x - 0.5) / mw;
+      const ay = smooth((ey - 0.07) / 0.08);
+      const ax = smooth((ex - 0.025) / 0.075);
+      const a = Math.min(ay, ax);
+      const i = (y * mw + x) * 4;
+      img.data[i] = 255; img.data[i + 1] = 255; img.data[i + 2] = 255;
+      img.data[i + 3] = Math.round(a * 255);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const u = c.toDataURL();
+  eggVideo.style.webkitMaskImage = 'url(' + u + ')';
+  eggVideo.style.maskImage = 'url(' + u + ')';
+  eggVideo.style.webkitMaskSize = '100% 100%';
+  eggVideo.style.maskSize = '100% 100%';
+  eggVideo.style.webkitMaskRepeat = 'no-repeat';
+  eggVideo.style.maskRepeat = 'no-repeat';
+}
+
 function layout() {
   W = window.innerWidth;
   H = window.innerHeight;
@@ -193,6 +241,7 @@ function layout() {
   }
   baseR = treeH * 0.315;
   apexY = baseY - treeH;
+  layoutEggVideo();
 
   const msgX = portrait ? W * 0.08 : Math.max(W * 0.665, cx + baseR + 26);
   const msgW = W - msgX - (portrait ? W * 0.05 : 26);
@@ -1757,18 +1806,22 @@ let videoOn = false, videoTimer = null;
 function showEggVideo() {
   if (!eggVideo) return;
   videoOn = true;
+  layoutEggVideo();
   try { eggVideo.currentTime = 0; } catch (e) {}
+  eggBackdrop.classList.add('show');
   eggVideo.classList.add('show');
   const p = eggVideo.play();
   if (p && p.catch) p.catch(() => {});
   clearTimeout(videoTimer);
-  videoTimer = setTimeout(hideEggVideo, 16900);
+  const dur = isFinite(eggVideo.duration) && eggVideo.duration > 0 ? eggVideo.duration : 5;
+  videoTimer = setTimeout(hideEggVideo, dur * 1000 + 900);
 }
 
 function hideEggVideo() {
   if (!eggVideo) return;
   videoOn = false;
   clearTimeout(videoTimer);
+  eggBackdrop.classList.remove('show');
   eggVideo.classList.remove('show');
   setTimeout(() => { try { eggVideo.pause(); } catch (e) {} }, 850);
 }
@@ -1801,6 +1854,7 @@ function frame(now) {
 }
 
 initSprites();
+buildEggMask();
 layout();
 window.addEventListener('resize', () => {
   layout();
